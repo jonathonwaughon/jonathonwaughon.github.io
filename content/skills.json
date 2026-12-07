@@ -3,13 +3,14 @@
     {
       "name": "Finance & modelling",
       "skills": [
-        { "id": "sas", "name": "SAS", "level": 4 },
         { "id": "dcf", "name": "DCF", "level": 4 },
-        { "id": "ddm", "name": "DDM", "level": 4 },
+        { "id": "capbudget", "name": "Capital Budgeting", "level": 4 },
         { "id": "montecarlo", "name": "Monte Carlo", "level": 4 },
         { "id": "revenue", "name": "Revenue modelling", "level": 4 },
-        { "id": "pe", "name": "P/E modelling", "level": 4 },
-        { "id": "dupont", "name": "DuPont & Sharpe analysis", "level": 4 }
+        { "id": "stat", "name": "Statistical Analysis", "level": 4 },
+        { "id": "dupont", "name": "DuPont & Sharpe analysis", "level": 4 },
+        { "id": "sas", "name": "SAS", "level": 3 },
+        { "id": "excel", "name": "Excel", "level": 3 }
       ]
     },
     {
@@ -18,13 +19,13 @@
         { "id": "python", "name": "Python", "level": 4 },
         { "id": "ollama", "name": "Ollama", "level": 4 },
         { "id": "lua", "name": "Lua", "level": 4 },
-        { "id": "assembly", "name": "Assembly", "level": 4 },
-        { "id": "html", "name": "HTML", "level": 4 },
+        { "id": "assembly", "name": "Assembly", "level": 2 },
+        { "id": "html", "name": "HTML", "level": 2 },
         { "id": "java", "name": "Java", "level": 2 },
         { "id": "sql", "name": "SQL", "level": 2 },
-        { "id": "php", "name": "PHP", "level": 2 },
-        { "id": "cpp", "name": "C++", "level": 2 },
-        { "id": "latex", "name": "LaTeX", "level": 2 }
+        { "id": "php", "name": "PHP", "level": 1 },
+        { "id": "cpp", "name": "C++", "level": 1 },
+        { "id": "latex", "name": "LaTeX", "level": 1 }
       ]
     },
     {

@@ -43,6 +43,7 @@
   let pageItem = null;            // the item for this page itself (e.g. "Resume" on /resume/)
   let firstSectionItem = null;
   let uid = 0;
+  const lateChildren = []; // tabs whose children load from JSON (see childrenFrom in nav.js)
 
   function buildItem(item, depth, parentLi, index) {
     const li = document.createElement("li");
@@ -68,40 +69,44 @@
     row.appendChild(a);
     li.appendChild(row);
 
-    if (item.children && item.children.length) {
-      li.classList.add("has-children");
-      const subId = "sub-" + uid++;
-
-      const btn = document.createElement("button");
-      btn.className = "caret";
-      btn.type = "button";
-      btn.innerHTML = caretSvg;
-      btn.setAttribute("aria-controls", subId);
-      btn.setAttribute("aria-label", "Toggle " + item.label);
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        li.dataset.state = li.classList.contains("expanded") ? "closed" : "open"; // manual override
-        refresh();
-      });
-      row.appendChild(btn);
-
-      const sub = document.createElement("div");
-      sub.className = "sub";
-      sub.id = subId;
-      const ul = document.createElement("ul");
-      item.children.forEach((child, i) => ul.appendChild(buildItem(child, depth + 1, li, i)));
-      sub.appendChild(ul);
-      li.appendChild(sub);
-
-      if (canHover) {
-        let t;
-        row.addEventListener("mouseenter", () => {
-          t = setTimeout(() => { li.classList.add("hover-open"); refresh(); }, HOVER_OPEN_DELAY);
-        });
-        row.addEventListener("mouseleave", () => clearTimeout(t));
-      }
-    }
+    if (item.children && item.children.length) addChildren(li, row, item, depth);
+    // children that come from a JSON file get added once it loads
+    if (item.childrenFrom === "projects" && window.loadProjects) lateChildren.push({ li, row, item, depth });
     return li;
+  }
+
+  function addChildren(li, row, item, depth) {
+    li.classList.add("has-children");
+    const subId = "sub-" + uid++;
+
+    const btn = document.createElement("button");
+    btn.className = "caret";
+    btn.type = "button";
+    btn.innerHTML = caretSvg;
+    btn.setAttribute("aria-controls", subId);
+    btn.setAttribute("aria-label", "Toggle " + item.label);
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      li.dataset.state = li.classList.contains("expanded") ? "closed" : "open"; // manual override
+      refresh();
+    });
+    row.appendChild(btn);
+
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.id = subId;
+    const ul = document.createElement("ul");
+    item.children.forEach((child, i) => ul.appendChild(buildItem(child, depth + 1, li, i)));
+    sub.appendChild(ul);
+    li.appendChild(sub);
+
+    if (canHover) {
+      let t;
+      row.addEventListener("mouseenter", () => {
+        t = setTimeout(() => { li.classList.add("hover-open"); refresh(); }, HOVER_OPEN_DELAY);
+      });
+      row.addEventListener("mouseleave", () => clearTimeout(t));
+    }
   }
 
   NAV.forEach((item, i) => treeEl.appendChild(buildItem(item, 0, null, i)));
@@ -133,10 +138,14 @@
   }
 
   /* ---------- "you are here": scroll spy ---------- */
-  const targets = [...sectionItems.keys()]
-    .map((hash) => document.getElementById(decodeURIComponent(hash.slice(1))))
-    .filter(Boolean);
-  const fallbackItem = pageItem || firstSectionItem;
+  let targets = [], fallbackItem = null;
+  function collectTargets() {
+    targets = [...sectionItems.keys()]
+      .map((hash) => document.getElementById(decodeURIComponent(hash.slice(1))))
+      .filter(Boolean);
+    fallbackItem = pageItem || firstSectionItem;
+  }
+  collectTargets();
   let currentLi = null;
 
   function setCurrent(li) {
@@ -185,9 +194,29 @@
     spyPausedUntil = Date.now() + 900;
   });
 
-  const initial = sectionItems.get(location.hash);
-  if (initial) { setCurrent(initial); spyPausedUntil = Date.now() + 900; }
-  else spy();
+  function startSpy() {
+    const initial = sectionItems.get(location.hash);
+    if (initial) { setCurrent(initial); spyPausedUntil = Date.now() + 900; }
+    else spy();
+  }
+  startSpy();
+
+  /* ---------- tabs filled in from JSON (one subtab per project) ---------- */
+  lateChildren.forEach(({ li, row, item, depth }) => {
+    window.loadProjects().then((projects) => {
+      if (!projects || !projects.length) return;
+      item.children = projects.map((p, i) => ({
+        label: window.projectLabel(p, i),
+        href: item.href + "#" + window.projectAnchor(p, i),
+      }));
+      addChildren(li, row, item, depth);
+      refresh(); // open it right away if you're already on that page
+      collectTargets();
+      startSpy();
+    });
+  });
+  // the projects page builds its cards after load; start tracking them once they exist
+  document.addEventListener("projectsrendered", () => { collectTargets(); startSpy(); });
 
   /* ---------- drawer on small screens ---------- */
   const toggles = [...document.querySelectorAll("[data-nav-toggle]")];

@@ -10,6 +10,8 @@
      "resume/#skills"   a section on another page
 
    Any item can have `children`, nested as deep as you like.
+   `childrenFrom: "projects"` fills the children in from
+   content/projects.json instead (one subtab per project).
    ========================================================= */
 window.SITE_NAV = [
   {
@@ -28,28 +30,10 @@ window.SITE_NAV = [
           },
         ],
       },
-      {
-        label: "Projects", href: "#projects",
-        children: [
-          {
-            label: "Web", href: "#projects-web",
-            children: [
-              { label: "This Portfolio", href: "#project-portfolio" },
-              { label: "Project blahlglala", href: "#project-blah" },
-            ],
-          },
-          {
-            label: "Other", href: "#projects-other",
-            children: [
-              { label: "project whatever", href: "#project-whatever" },
-              { label: "project 1 ig", href: "#project-1" },
-            ],
-          },
-        ],
-      },
       { label: "Contact", href: "#contact" },
     ],
   },
+  { label: "Projects", href: "projects/", childrenFrom: "projects" },
   {
     label: "Resume", href: "resume/",
     children: [
@@ -61,3 +45,30 @@ window.SITE_NAV = [
   },
   { label: "Reviews", href: "reviews/" },
 ];
+
+/* ---------- projects (content/projects.json) ----------
+   Shared by the sidebar and the projects page, so the file is fetched once. */
+(() => {
+  let promise = null;
+  // resolves to the list of projects, or null if the file couldn't load
+  window.loadProjects = () => {
+    if (!promise) {
+      const url = (document.body.dataset.root || "") + "content/projects.json";
+      promise = fetch(url, { cache: "no-cache" })
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then((d) => (Array.isArray(d.projects) ? d.projects : []))
+        .catch((err) => {
+          console.warn("Couldn't load " + url + " (opening the page from disk? use a local server)", err);
+          return null;
+        });
+    }
+    return promise;
+  };
+  // the card's id on the projects page, e.g. "project-portfolio" (from "id", else "title", else its number)
+  window.projectAnchor = (p, i) => {
+    const slug = String(p.id || p.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return "project-" + (slug || i + 1);
+  };
+  // the name shown in the sidebar
+  window.projectLabel = (p, i) => (p.title && p.title.trim()) || "Project " + (i + 1);
+})();

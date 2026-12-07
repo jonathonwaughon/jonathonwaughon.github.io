@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projects | JR Waughon</title>
+  <meta name="description" content="Projects by JR Waughon across finance, coding, and systems.">
+  <meta name="theme-color" content="#0b1120">
+  <link rel="canonical" href="https://jonathonwaughon.github.io/projects/">
+
+  <!-- icons -->
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../site.webmanifest">
+
+  <!-- link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="JR Waughon">
+  <meta property="og:title" content="Projects | JR Waughon">
+  <meta property="og:description" content="Things I've worked on: finance, coding, and systems.">
+  <meta property="og:url" content="https://jonathonwaughon.github.io/projects/">
+  <meta property="og:image" content="https://jonathonwaughon.github.io/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="../css/home.css">
+  <link rel="stylesheet" href="../css/sidebar.css">
+  <link rel="stylesheet" href="../css/projects.css">
+  <link rel="stylesheet" href="../css/calm.css">
+  <link rel="stylesheet" href="../css/scrollbar.css">
+  <!-- calm mode switch; runs early so a calm page never flashes the animated one -->
+  <script src="../js/calm.js"></script>
+</head>
+<!-- data-root = path from this page to the site root (used by the shared sidebar) -->
+<body class="has-sidebar" data-root="../">
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <canvas id="ocean" aria-hidden="true"></canvas>
+
+  <!-- Mobile-only top bar -->
+  <div class="topbar">
+    <button class="menu-btn" type="button" data-nav-toggle aria-label="Open navigation">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a href="../" class="logo">JR Waughon</a>
+  </div>
+
+  <main id="main">
+    <div class="projects-page container">
+      <header class="projects-head">
+        <h1 class="anim" style="--o:0"><span>Projects</span></h1>
+        <p class="lede anim" style="--o:1">Things I've worked on.</p>
+      </header>
+
+      <!-- each project in content/projects.json becomes a card here (built by js/projects.js) -->
+      <div class="project-list" id="projectList" aria-busy="true"></div>
+    </div>
+  </main>
+
+  <script src="../js/nav.js"></script>
+  <script src="../js/sidebar.js"></script>
+  <script src="../js/ocean.js"></script>
+  <script src="../js/projects.js"></script>
+</body>
+</html>

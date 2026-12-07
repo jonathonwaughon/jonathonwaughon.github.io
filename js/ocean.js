@@ -14,11 +14,12 @@
     fishPerSchool: [5, 9],
     fishColors: [[251, 191, 36], [251, 146, 60], [125, 211, 252], [244, 114, 182]],
 
-    krakenEvery: [35, 60],  // seconds between kraken peeks
-    krakenColors: [[168, 85, 247], [244, 63, 94], [236, 72, 153]],
+    krakenEvery: [60, 120], // seconds between kraken chances (random in this range)
+    krakenChance: 0.6,      // 0–1, odds it actually shows up each time (lower = rarer)
+    krakenColors: [[176, 52, 60], [150, 58, 88], [190, 88, 58]], // crimson, maroon, rust
 
     firstFishAfter: 4,      // seconds after load, so visitors actually see them
-    firstKrakenAfter: 18,
+    firstKrakenAfter: [20, 45], // a number or a [min, max] range
 
     cursorBubbles: true,    // little bubbles trail the mouse over empty background
     bubbleSpacing: 34,      // px the mouse must move between bubbles (bigger = fewer)
@@ -369,116 +370,304 @@
     ctx.restore();
   }
 
-  /* ---------- kraken ---------- */
-  const easeOutBack = (p) => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
-  const easeInCubic = (p) => p * p * p;
+  /* ---------- kraken: a squid that darts across the screen ---------- */
+  // Moves like a real squid: the mantle squeezes to jet it forward (pointy end first),
+  // then it glides and slows while the arms trail behind and fan out, then it jets again.
+  // It stays 3–5 seconds, bolts (with a puff of ink) if the cursor gets close, then jets off screen.
+  const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const span = (v) => (Array.isArray(v) ? rand(v[0], v[1]) : v);
+  const lighten = ([r, g, b], n) => `rgb(${Math.min(r + n, 255)},${Math.min(g + n, 255)},${Math.min(b + n, 255)})`;
+  const JET = 0.2; // seconds each jet pulse lasts
+  let inks = [];
 
-  function spawnKraken(t) {
-    if (kraken) return;
-    const size = Math.max(50, Math.min(90, Math.min(W, H) * 0.12));
-    const minX = W > 860 ? 260 + size : size; // stay out from under the desktop sidebar
-    kraken = {
-      x: rand(minX, Math.max(minX + 1, W - size * 1.2)),
-      size, t0: t, seed: rand(0, 1000),
-      color: pick(SETTINGS.krakenColors),
-      rise: 1.6, peek: rand(3.5, 5), sink: 1.4,
-    };
+  function krakenBounds(L) {
+    const minX = W > 860 ? 260 : 0; // the desktop sidebar covers the left 260px
+    const pad = Math.min(L * 1.4, Math.min(W - minX, H) * 0.25);
+    return { x0: minX + pad, x1: W - pad, y0: pad, y1: H - pad, minX };
   }
 
-  function updateAndDrawKraken(t) {
-    if (!kraken) return;
-    const k = kraken;
-    let e = t - k.t0;
-    // shy: if the cursor gets close while it's peeking, it ducks early
-    if (e > k.rise && e < k.rise + k.peek && Math.hypot(mouse.x - k.x, mouse.y - (H - k.size)) < k.size * 1.4) {
-      k.t0 = t - k.rise - k.peek;
-      e = t - k.t0;
+  // a random spot to dart toward: far enough away, and not a crazy U-turn
+  function pickWaypoint(k) {
+    const b = krakenBounds(k.L), minDist = Math.min(W - b.minX, H) * 0.35;
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < 6; i++) {
+      const x = rand(b.x0, b.x1), y = rand(b.y0, b.y1);
+      const turn = Math.abs(angleDiff(Math.atan2(y - k.y, x - k.x), k.h));
+      const score = turn + (Math.hypot(x - k.x, y - k.y) < minDist ? 3 : 0);
+      if (score < bestScore) { bestScore = score; best = { x, y }; }
     }
-    let v;
-    if (e < k.rise) v = easeOutBack(e / k.rise);
-    else if (e < k.rise + k.peek) v = 1;
-    else if (e < k.rise + k.peek + k.sink) v = 1 - easeInCubic((e - k.rise - k.peek) / k.sink);
-    else { kraken = null; return; }
+    return best;
+  }
 
-    const s = k.size, w = s, h = s * 1.25;
-    const peekT = Math.max(0, e - k.rise);
-    const look = Math.sin(peekT * 1.3) * (e > k.rise ? 1 : 0);  // eyes glance left / right
-    const blinking = e > k.rise && (peekT % 2.4) > 2.25;
-    const bob = Math.sin(t * 2) * 3 * v;
-    const [r, g, b] = k.color;
+  function jet(k, t, heading, power) {
+    k.targetH = heading;
+    k.jetAt = t;
+    k.vPeak = rand(13, 18) * (k.L / 100) * power;
+    k.nextJet = t + rand(0.55, 0.9) / (k.exiting ? 1.3 : 1);
+  }
 
-    ctx.save();
-    ctx.translate(k.x, H + 12 - s * 1.45 * v + bob);
-    ctx.globalAlpha = 0.9;
+  function inkPuff(k, heading, n) {
+    const r0 = k.L / 100;
+    for (let i = 0; i < n && inks.length < 70; i++) {
+      const a = heading + Math.PI + rand(-0.6, 0.6), sp = rand(0.6, 2.6); // squirted out behind it
+      inks.push({
+        x: k.x + rand(-4, 4), y: k.y + rand(-4, 4), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        r: rand(5, 10) * r0, grow: rand(0.35, 0.8) * r0, age: 0, life: rand(100, 170), // frames
+      });
+    }
+  }
 
-    // tentacles curling up on both sides
-    for (let i = 0; i < 4; i++) {
-      const side = i < 2 ? -1 : 1;
-      const inner = i % 2 === 0;
-      let px = side * w * (inner ? 0.25 : 0.42), py = h * 0.95;
-      let heading = -Math.PI / 2 + side * 0.25;
-      const segs = 12, len = s * (inner ? 1.0 : 1.3) / segs;
-      for (let j = 0; j < segs; j++) {
-        const p = j / segs;
-        heading += side * (0.12 + Math.sin(t * 1.8 + i * 1.7 + p * 3 + k.seed) * 0.06);
-        const nx = px + Math.cos(heading) * len, ny = py + Math.sin(heading) * len;
-        ctx.strokeStyle = shade(k.color, 0.85);
-        ctx.lineWidth = s * 0.2 * (1 - p * 0.8);
-        ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke();
-        if (j % 2 === 1 && j < segs - 2) { // suckers
-          ctx.fillStyle = `rgba(255, 220, 240, 0.55)`;
-          ctx.beginPath(); ctx.arc(nx, ny, s * 0.03 * (1 - p * 0.6) + 0.8, 0, TAU); ctx.fill();
-        }
-        px = nx; py = ny;
+  // 8 arms + 2 long feeding tentacles with clubs. Sizes are fractions of the mantle length.
+  function makeLimbs() {
+    const limbs = [];
+    for (let i = 0; i < 8; i++) limbs.push({ off: (i / 7) * 2 - 1, n: 9, seg: 0.1, w: 0.032, tip: 0.005 });
+    for (const sd of [-1, 1]) limbs.push({ off: sd * 0.22, n: 15, seg: 0.12, w: 0.013, tip: 0.004, club: true });
+    for (const limb of limbs) {
+      limb.phase = rand(0, TAU);
+      limb.pts = Array.from({ length: limb.n + 1 }, () => ({ x: 0, y: 0 }));
+    }
+    return limbs;
+  }
+
+  // each arm is a chain of points: the first is stuck to the head, the rest get dragged along
+  // (bundled up and trailing when it's fast) and relax into a fanned-out pose as it slows
+  function updateLimbs(k, t, f, init) {
+    const slow = 1 - Math.min(1, k.v / (11 * k.L / 100)); // 0 = full speed, 1 = nearly stopped
+    const spread = 0.06 + slow * 0.55, wave = 0.04 + slow * 0.14;
+    const pull = init ? 1 : 1 - Math.pow(1 - (0.08 + slow * 0.35), f);
+    const c = Math.cos(k.h), sn = Math.sin(k.h);
+    for (const limb of k.limbs) {
+      const seg = limb.seg * k.L, pts = limb.pts;
+      const lx = -0.19 * k.L, ly = limb.off * k.L * 0.07;
+      pts[0].x = k.x + c * lx - sn * ly;
+      pts[0].y = k.y + sn * lx + c * ly;
+      for (let i = 1; i <= limb.n; i++) {
+        const prev = pts[i - 1], pt = pts[i], q = i / limb.n;
+        const dir = k.h + Math.PI + limb.off * spread * (0.6 + q * 0.6) + Math.sin(t * 4.5 + limb.phase - q * 4) * wave * q;
+        pt.x += (prev.x + Math.cos(dir) * seg - pt.x) * pull;
+        pt.y += (prev.y + Math.sin(dir) * seg - pt.y) * pull;
+        const dx = pt.x - prev.x, dy = pt.y - prev.y, d = Math.hypot(dx, dy) || 1;
+        pt.x = prev.x + (dx / d) * seg;
+        pt.y = prev.y + (dy / d) * seg;
+      }
+    }
+  }
+
+  function spawnKraken(t) {
+    if (kraken || !W) return;
+    const L = Math.max(70, Math.min(120, Math.min(W, H) * 0.14)); // mantle length in px
+    const b = krakenBounds(L), m = L * 1.2;
+    const edges = ["right", "top", "bottom"];
+    if (!b.minX) edges.push("left"); // no sidebar in the way
+    const edge = pick(edges);
+    let x, y;
+    if (edge === "right") { x = W + m; y = rand(b.y0, b.y1); }
+    else if (edge === "left") { x = -m; y = rand(b.y0, b.y1); }
+    else { x = rand(b.x0, b.x1); y = edge === "top" ? -m : H + m; }
+
+    const goal = { x: rand(b.x0, b.x1), y: rand(b.y0, b.y1) };
+    const k = {
+      x, y, h: Math.atan2(goal.y - y, goal.x - x), targetH: 0, v: 0, L,
+      t0: t, life: rand(3, 5), exiting: false, startledAt: -99,
+      jetAt: t, vPeak: 0, nextJet: 0, squeeze: 1,
+      finPhase: rand(0, TAU), color: pick(SETTINGS.krakenColors),
+      spots: Array.from({ length: 34 }, () => ({ u: rand(0.04, 0.9), v: rand(-0.9, 0.9), r: rand(0.006, 0.016), ph: rand(0, TAU) })),
+      limbs: makeLimbs(),
+    };
+    updateLimbs(k, t, 1, true);
+    jet(k, t, k.h, 1.35); // burst in from off screen
+    kraken = k;
+  }
+
+  function updateKraken(t, f) {
+    const k = kraken, L = k.L;
+    if (!k.exiting && t - k.startledAt > 1.2 && Math.hypot(mouse.x - k.x, mouse.y - k.y) < L * 1.4) {
+      // cursor got too close: ink and bolt the other way
+      k.startledAt = t;
+      const away = Math.atan2(k.y - mouse.y, k.x - mouse.x);
+      inkPuff(k, away, 12);
+      jet(k, t, away, 1.4);
+    } else if (t >= k.nextJet) {
+      if (k.exiting) {
+        jet(k, t, k.targetH, 1.5);
+      } else if (t - k.t0 > k.life) {
+        // time's up: head for the nearest edge
+        k.exiting = true;
+        const b = krakenBounds(L);
+        const ways = [[W - k.x, 0], [k.x - b.minX, Math.PI], [k.y, -Math.PI / 2], [H - k.y, Math.PI / 2]];
+        ways.sort((p, q) => p[0] - q[0]);
+        const dir = ways[0][1] + rand(-0.25, 0.25);
+        inkPuff(k, dir, 8);
+        jet(k, t, dir, 1.6);
+      } else {
+        const w = pickWaypoint(k);
+        jet(k, t, Math.atan2(w.y - k.y, w.x - k.x), 1);
       }
     }
 
-    // head (mantle)
-    const body = ctx.createLinearGradient(0, 0, 0, h);
-    body.addColorStop(0, `rgb(${Math.min(r + 50, 255)},${Math.min(g + 50, 255)},${Math.min(b + 50, 255)})`);
-    body.addColorStop(1, shade(k.color, 0.8));
-    ctx.fillStyle = body;
+    const since = t - k.jetAt, jetting = since < JET;
+    k.h += angleDiff(k.targetH, k.h) * (1 - Math.pow(jetting ? 0.8 : 0.93, f));
+    if (jetting) k.v += (k.vPeak - k.v) * (1 - Math.pow(0.72, f)); // squeeze: whoosh
+    else k.v *= Math.pow(0.935, f);                                  // glide: slow down
+    k.x += Math.cos(k.h) * k.v * f;
+    k.y += Math.sin(k.h) * k.v * f;
+    k.finPhase += f * (jetting ? 0.12 : 0.22);
+    k.squeeze = jetting ? 1 - 0.16 * Math.sin((since / JET) * Math.PI / 2) : 0.84 + 0.16 * Math.min(1, (since - JET) / 0.45);
+    updateLimbs(k, t, f, false);
+
+    const m = L * 2.8;
+    const gone = k.x < -m || k.x > W + m || k.y < -m || k.y > H + m;
+    if ((k.exiting && gone) || t - k.t0 > k.life + 6) kraken = null;
+  }
+
+  // one arm as a tapered ribbon along its chain of points
+  function drawLimb(limb, L) {
+    const pts = limb.pts, n = pts.length, left = [], right = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let tx = b.x - a.x, ty = b.y - a.y;
+      const d = Math.hypot(tx, ty) || 1;
+      tx /= d; ty /= d;
+      const q = i / (n - 1);
+      let w = (limb.w * (1 - q) + limb.tip * q) * L;
+      if (limb.club && q > 0.72) w += Math.sin(((q - 0.72) / 0.28) * Math.PI) * 0.02 * L; // the club
+      left.push(pts[i].x - ty * w, pts[i].y + tx * w);
+      right.push(pts[i].x + ty * w, pts[i].y - tx * w);
+    }
     ctx.beginPath();
-    ctx.moveTo(-w * 0.5, h * 1.2);
-    ctx.bezierCurveTo(-w * 0.62, h * 0.3, -w * 0.32, 0, 0, 0);
-    ctx.bezierCurveTo(w * 0.32, 0, w * 0.62, h * 0.3, w * 0.5, h * 1.2);
+    ctx.moveTo(left[0], left[1]);
+    for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]);
+    for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+  }
 
-    // spots + shine
-    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-    for (const [sx, sy, sr] of [[-0.18, 0.22, 0.07], [0.15, 0.3, 0.05], [0.02, 0.12, 0.04]]) {
-      ctx.beginPath(); ctx.arc(sx * w, sy * h, sr * w, 0, TAU); ctx.fill();
-    }
-    ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
-    ctx.beginPath(); ctx.ellipse(-w * 0.2, h * 0.14, w * 0.09, h * 0.05, -0.6, 0, TAU); ctx.fill();
+  function drawKraken(t) {
+    const k = kraken, L = k.L, [r, g, b] = k.color;
+    const alarm = Math.max(0, 1 - (t - k.startledAt) / 0.8); // skin flashes dark when startled
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.lineJoin = "round";
 
-    // big eyes
-    const ey = h * 0.6, ex = w * 0.2, erx = w * 0.14, ery = w * 0.16;
-    for (const sd of [-1, 1]) {
-      const cx = sd * ex;
-      if (blinking) {
-        ctx.strokeStyle = "#1e1033"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, ey, erx * 0.8, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
-        continue;
+    // arms + tentacles (screen space, under the body)
+    ctx.fillStyle = shade(k.color, 0.72);
+    ctx.strokeStyle = shade(k.color, 0.45);
+    ctx.lineWidth = 0.8;
+    for (const limb of k.limbs) drawLimb(limb, L);
+    ctx.fillStyle = "rgba(255, 222, 210, 0.28)"; // suckers
+    for (const limb of k.limbs) {
+      const n = limb.pts.length;
+      for (let i = limb.club ? Math.floor(n * 0.74) : 2; i < n - 1; i++) {
+        const q = i / (n - 1);
+        ctx.beginPath();
+        ctx.arc(limb.pts[i].x, limb.pts[i].y, Math.max(0.6, L * 0.006 * (limb.club ? 1 : 1 - q)), 0, TAU);
+        ctx.fill();
       }
-      ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.ellipse(cx, ey, erx, ery, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#1e1033";
-      ctx.beginPath(); ctx.arc(cx + look * erx * 0.4, ey + ery * 0.1, erx * 0.55, 0, TAU); ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(cx + look * erx * 0.4 + erx * 0.2, ey - ery * 0.15, erx * 0.18, 0, TAU); ctx.fill();
     }
-    // blush + little smile
-    ctx.fillStyle = "rgba(255, 182, 213, 0.55)";
-    for (const sd of [-1, 1]) {
-      ctx.beginPath(); ctx.ellipse(sd * w * 0.33, ey + ery * 1.2, erx * 0.6, erx * 0.32, 0, 0, TAU); ctx.fill();
-    }
-    ctx.strokeStyle = "#1e1033"; ctx.lineWidth = 2; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(0, ey + ery * 1.05, erx * 0.45, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
 
+    // body in its own space: +x is the direction it's moving (the pointy mantle tip leads)
+    ctx.translate(k.x, k.y);
+    ctx.rotate(k.h);
+    const len = L * (1 + (1 - k.squeeze) * 0.25), hw0 = L * 0.13, hw = hw0 * k.squeeze;
+
+    // fins near the tip, rippling
+    const fin = hw0 * (1.9 + Math.sin(k.finPhase) * 0.35);
+    const finFill = ctx.createLinearGradient(len * 0.6, 0, len * 0.85, 0);
+    finFill.addColorStop(0, `rgba(${r},${g},${b},0.85)`);
+    finFill.addColorStop(1, `rgba(${Math.min(r + 40, 255)},${Math.min(g + 40, 255)},${Math.min(b + 40, 255)},0.6)`);
+    ctx.fillStyle = finFill;
+    for (const sd of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(len * 0.56, sd * hw * 0.5);
+      ctx.quadraticCurveTo(len * 0.7, sd * fin, len * 0.85, sd * fin * 0.82);
+      ctx.quadraticCurveTo(len * 0.97, sd * fin * 0.4, len, 0);
+      ctx.lineTo(len * 0.6, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // head with big eyes bulging out each side
+    const hx = -L * 0.1, hr = hw0 * 0.78;
+    ctx.fillStyle = shade(k.color, 0.82);
+    ctx.beginPath(); ctx.ellipse(hx, 0, L * 0.12, hr, 0, 0, TAU); ctx.fill();
+    for (const sd of [-1, 1]) {
+      const ex = hx + L * 0.01, ey = sd * hr * 0.88, er = hw0 * 0.36;
+      ctx.fillStyle = "rgba(200, 214, 230, 0.5)"; // silvery ring
+      ctx.beginPath(); ctx.ellipse(ex, ey, er * 1.15, er * 0.95, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#05070d";
+      ctx.beginPath(); ctx.ellipse(ex, ey, er, er * 0.8, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.beginPath(); ctx.arc(ex + er * 0.3, ey - er * 0.25, er * 0.2, 0, TAU); ctx.fill();
+    }
+
+    // mantle: torpedo shape from the collar (x = 0) to the tip (x = len)
+    const mantle = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, -hw);
+      ctx.bezierCurveTo(len * 0.35, -hw * 1.08, len * 0.78, -hw * 0.55, len, 0);
+      ctx.bezierCurveTo(len * 0.78, hw * 0.55, len * 0.35, hw * 1.08, 0, hw);
+      ctx.quadraticCurveTo(-hw * 0.25, 0, 0, -hw);
+      ctx.closePath();
+    };
+    const along = ctx.createLinearGradient(0, 0, len, 0);
+    along.addColorStop(0, shade(k.color, 0.9));
+    along.addColorStop(0.55, lighten(k.color, 18));
+    along.addColorStop(1, shade(k.color, 0.75));
+    ctx.fillStyle = along;
+    mantle();
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    // round it out: dark at the sides, a soft highlight down the middle
+    const across = ctx.createLinearGradient(0, -hw, 0, hw);
+    across.addColorStop(0, "rgba(0, 0, 0, 0.42)");
+    across.addColorStop(0.4, "rgba(255, 255, 255, 0.08)");
+    across.addColorStop(0.5, "rgba(255, 255, 255, 0.14)");
+    across.addColorStop(0.62, "rgba(255, 255, 255, 0.04)");
+    across.addColorStop(1, "rgba(0, 0, 0, 0.48)");
+    ctx.fillStyle = across;
+    ctx.fillRect(-hw, -hw * 1.2, len + hw * 2, hw * 2.4);
+    // chromatophores: little pigment spots that pulse (and bloom when alarmed)
+    ctx.fillStyle = `rgba(${Math.round(r * 0.45)},${Math.round(g * 0.35)},${Math.round(b * 0.4)},${0.55 + alarm * 0.3})`;
+    for (const sp of k.spots) {
+      const rr = sp.r * L * (0.8 + 0.3 * Math.sin(t * 5 + sp.ph)) * (1 + alarm * 1.2);
+      ctx.beginPath(); ctx.arc(sp.u * len, sp.v * hw, rr, 0, TAU); ctx.fill();
+    }
+    // the faint line down its back
+    ctx.strokeStyle = "rgba(255, 215, 200, 0.16)";
+    ctx.lineWidth = Math.max(1, hw * 0.12);
+    ctx.beginPath(); ctx.moveTo(len * 0.05, 0); ctx.lineTo(len * 0.92, 0); ctx.stroke();
     ctx.restore();
+
+    mantle();
+    ctx.strokeStyle = "rgba(255, 190, 170, 0.22)"; // faint rim light so it reads on the dark water
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateAndDrawInk(f) {
+    if (!inks.length) return;
+    inks = inks.filter((p) => {
+      p.age += f;
+      const q = p.age / p.life;
+      if (q >= 1) return false;
+      const drag = Math.pow(0.94, f);
+      p.vx *= drag; p.vy *= drag;
+      p.x += (p.vx + 0.15) * f; // drifts with the current
+      p.y += p.vy * f;
+      p.r += p.grow * f * (1 - q);
+      const a = (q < 0.06 ? q / 0.06 : 1) * Math.pow(1 - q, 1.6) * 0.6;
+      const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      gr.addColorStop(0, `rgba(6, 4, 14, ${a})`);
+      gr.addColorStop(0.6, `rgba(10, 6, 20, ${a * 0.6})`);
+      gr.addColorStop(1, "rgba(10, 6, 20, 0)");
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+      return true;
+    });
   }
 
   /* ---------- cursor bubbles ---------- */
@@ -525,12 +714,17 @@
       lastT = t;
       if (nextFish === null) {
         nextFish = t + SETTINGS.firstFishAfter;
-        nextKraken = t + SETTINGS.firstKrakenAfter;
+        nextKraken = t + span(SETTINGS.firstKrakenAfter);
       }
       if (t > nextFish) { spawnSchool(); nextFish = t + rand(...SETTINGS.fishEvery); }
-      if (t > nextKraken) { spawnKraken(t); nextKraken = t + rand(...SETTINGS.krakenEvery); }
+      if (t > nextKraken) {
+        if (Math.random() < SETTINGS.krakenChance) spawnKraken(t); // semi-rare: it doesn't always come
+        nextKraken = t + span(SETTINGS.krakenEvery);
+      }
     }
-    updateAndDrawKraken(t);
+    updateAndDrawInk(f);
+    if (kraken && f) updateKraken(t, f);
+    if (kraken) drawKraken(t);
     updateAndDrawSchools(t, f);
     for (const j of jellies) {
       if (f) updateJelly(j, t, f);
@@ -559,7 +753,7 @@
     requestAnimationFrame(frame);
   }
   document.addEventListener("calmchange", () => {
-    bubbles = [];
+    bubbles = []; inks = []; kraken = null;
     if (!isCalm()) { resize(); start(); }
   });
 
