@@ -207,7 +207,7 @@
       if (!projects || !projects.length) return;
       item.children = projects.map((p, i) => ({
         label: window.projectLabel(p, i),
-        href: item.href + "#" + window.projectAnchor(p, i),
+        href: window.projectHref(p, i),
       }));
       addChildren(li, row, item, depth);
       refresh(); // open it right away if you're already on that page

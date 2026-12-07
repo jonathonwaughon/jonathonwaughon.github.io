@@ -1,56 +1,120 @@
 {
   "projects": [
     {
-      "id": "",
-      "category": "",
-      "title": "",
-      "shortsummary": "",
-      "longsummary": "",
-      "details": [],
-      "skills": [],
+      "id": "cluster_project",
+      "category": "Systems",
+      "title": "Cornell College Compute Cluster",
+      "shortsummary": "Setting up a new compute cluster for Cornell College from scratch, and keeping the old one running.",
+      "longsummary": "I set up a new compute cluster for Cornell College and had to work out almost the entire process on my own, learning as I went with the help of documentation, the internet and AI tools. Along the way I picked up a wide range of hands-on infrastructure skills, from network security to virtualization to remote server management. I'm now responsible for finishing the new cluster's setup and for maintaining the existing cluster.",
+      "details": [
+        "Configured a Palo Alto firewall for the new cluster",
+        "Set up Proxmox to run and manage virtual machines",
+        "Used iDRAC to manage the servers remotely",
+        "Learned the process largely on my own, from scratch",
+        "Maintain the college's existing cluster while finishing the new one"
+      ],
+      "skills": [
+        "paloalto",
+        "proxmox",
+        "iDRAC"
+      ],
       "links": { "live": "", "code": "" },
       "image": "",
       "startdate": "",
       "enddate": ""
     },
     {
-      "id": "",
-      "category": "",
-      "title": "",
-      "shortsummary": "",
-      "longsummary": "",
-      "details": [],
-      "skills": [],
+      "id": "reverse_mortgage",
+      "category": "Finance",
+      "title": "Reverse Mortgage Model Optimization",
+      "shortsummary": "Cut a SAS risk model's run time from 13 hours to 6 as a summer analyst at Summit Consulting.",
+      "longsummary": "As a summer analyst at Summit Consulting, I worked on the reverse mortgage team, whose model predicts and analyzes the risk of FHA-insured reverse mortgage loans. My main task was adding parallel processing to make the model run faster. The approaches used in other models didn't fit this one exactly, so I worked out my own way to build parallel processing into the model in SAS. While doing that, I found that the real problem wasn't a CPU bottleneck but an I/O bottleneck, which parallel processing alone can't fix. I then optimized the model to address the I/O bottleneck, bringing its run time down from 13 hours to 6. Finally, I put together a presentation that explained the findings in simple terms so the team could keep the optimization going.",
+      "details": [
+        "Reduced the model's run time from 13 hours to 6",
+        "Implemented parallel processing in SAS, working around differences from other models' setups",
+        "Identified that the model was limited by I/O, not CPU",
+        "Optimized the model's I/O to remove the bottleneck",
+        "Presented the findings to the team in plain terms so they could continue the work"
+      ],
+      "skills": [
+        "sas",
+        "Parallel processing",
+        "Performance optimization"
+      ],
       "links": { "live": "", "code": "" },
       "image": "",
       "startdate": "",
       "enddate": ""
     },
     {
-      "id": "",
-      "category": "",
-      "title": "",
-      "shortsummary": "",
-      "longsummary": "",
-      "details": [],
-      "skills": [],
+      "id": "eagle_scout",
+      "category": "Leadership",
+      "title": "Eagle Scout Service Project",
+      "shortsummary": "Located and mapped every veteran's grave across several cemeteries, replacing badly outdated records with a digital map.",
+      "longsummary": "For my Eagle Scout service project, I set out to find every veteran buried in several local cemeteries, because the only existing records were extremely outdated. I organized a team of volunteers to walk the cemeteries and find every tombstone marked with a veteran indicator. I then gathered everything they found into a spreadsheet, plotted each grave on a map, and saved it digitally so the records are preserved and easy to use. To help people understand and use the map, I also made a video explaining it.",
+      "details": [
+        "Organized and led volunteers to search the cemeteries for veterans' graves",
+        "Collected every grave's information into one spreadsheet",
+        "Plotted each veteran's grave on a digital map",
+        "Replaced records that were extremely out of date",
+        "Made a video explaining the project and how to use the map"
+      ],
+      "skills": [
+        "Leadership",
+        "Project management",
+        "Data collection",
+        "Mapping"
+      ],
       "links": { "live": "", "code": "" },
       "image": "",
       "startdate": "",
       "enddate": ""
     },
     {
-      "id": "",
-      "category": "",
-      "title": "",
-      "shortsummary": "",
-      "longsummary": "",
-      "details": [],
-      "skills": [],
+      "id": "cfa_challenge",
+      "category": "Finance",
+      "title": "CFA Research Challenge",
+      "shortsummary": "Researching and valuing Casey's General Stores as an equity research team in the CFA Institute Research Challenge, hosted locally by CFA Society Iowa.",
+      "longsummary": "The CFA Institute Research Challenge is an annual global competition where university teams act as equity research analysts. Each team is assigned a publicly traded company, researches it in depth, and writes a professional research report ending in a buy, hold or sell recommendation. Teams then present and defend their analysis in front of a panel of industry professionals, and the strongest teams advance from the local round to the regional and global rounds. Our team is competing through CFA Society Iowa, and our assigned company is Casey's General Stores, the Iowa-based convenience store chain. That means digging into Casey's business, industry and competitors, building a financial model and valuation, writing the report, and preparing to present our recommendation to the judges.",
+      "details": [
+        "Researching Casey's business, industry and competitors",
+        "Building a financial model and valuation of the company",
+        "Writing an equity research report with a buy, hold or sell recommendation",
+        "Presenting and defending our analysis to a panel of industry judges",
+        "Competing through CFA Society Iowa"
+      ],
+      "skills": [
+        "Equity research",
+        "dcf",
+        "revenue",
+        "Presentation"
+      ],
       "links": { "live": "", "code": "" },
       "image": "",
       "startdate": "",
       "enddate": ""
+    },
+    {
+      "id": "valuation_app",
+      "category": "Finance",
+      "title": "Interactive Valuation Web App",
+      "shortsummary": "Built an interactive P/E and DCF valuation web app for students to use in class, as a research assistant at the Cornell Summer Research Institute.",
+      "longsummary": "As a research assistant with the Cornell Summer Research Institute in Mount Vernon, Iowa, I planned, built and finalized a web application that lets students work through interactive P/E and DCF valuation models in the classroom. I also researched ways to use AI in financial analysis and integrated AI workflows into the application. To close out the summer, I reflected on the research and presented a final summary of the financial findings and the project as a whole.",
+      "details": [
+        "Planned, built and finalized an interactive P/E and DCF model web app for classroom use",
+        "Researched and integrated AI workflows into the financial analysis app",
+        "Presented a final summary of the financial research and the overall project"
+      ],
+      "skills": [
+        "dcf",
+        "P/E modelling",
+        "Web development",
+        "AI workflows"
+      ],
+      "links": { "live": "", "code": "" },
+      "image": "",
+      "startdate": "2026-05",
+      "enddate": "2026-08"
     }
   ]
 }

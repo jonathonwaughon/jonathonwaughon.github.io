@@ -21,13 +21,6 @@ window.SITE_NAV = [
         label: "About", href: "#about",
         children: [
           { label: "Background", href: "#background" },
-          {
-            label: "Skills", href: "#skills",
-            children: [
-              { label: "Languages", href: "#skills-languages" },
-              { label: "Tools", href: "#skills-tools" },
-            ],
-          },
         ],
       },
       { label: "Contact", href: "#contact" },
@@ -71,4 +64,11 @@ window.SITE_NAV = [
   };
   // the name shown in the sidebar
   window.projectLabel = (p, i) => (p.title && p.title.trim()) || "Project " + (i + 1);
+  // a project with an "id" has its own page at projects/<id>/ (that folder must exist; see README)
+  window.projectId = (p) => String(p.id || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+  // where the sidebar subtab points, relative to the site root
+  window.projectHref = (p, i) => {
+    const id = window.projectId(p);
+    return id ? "projects/" + id + "/" : "projects/#" + window.projectAnchor(p, i);
+  };
 })();

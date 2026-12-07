@@ -21,6 +21,7 @@ Then visit http://localhost:8000.
 ```
 index.html            homepage
 projects/index.html   projects page (built from content/projects.json)
+projects/<id>/        one page per project, e.g. projects/cluster_project/
 resume/index.html     interactive resume (Save as PDF prints a clean version)
 reviews/index.html    reviews page (placeholder until the guestbook is built)
 404.html              "lost at sea" page (GitHub Pages serves it for missing URLs)
@@ -64,7 +65,9 @@ robots.txt, sitemap.xml, site.webmanifest
 
 **Calm mode**: the small "Calm" switch in the top-right corner turns off the ocean, fun facts, typing, ripples and every animation, leaving a plain page. Each visitor's choice is remembered in their browser. What it hides lives in `css/calm.css`. Scripts can check `calm.on` and listen for the `calmchange` event on `document` (see `js/ocean.js` and `js/home.js`). The switch floats top-right unless a page has a `<span data-calm-slot></span>` where it should go instead (the resume puts it in the toolbar).
 
-**Projects**: edit `content/projects.json`. Each entry becomes a card on the projects page and a subtab under Projects in the sidebar, in the same order. Fields: `id` (short key, used in the link like `projects/#project-portfolio`), `category`, `title`, `shortsummary` (one line under the title), `longsummary` (a paragraph), `details` (bullet points), `skills` (ids from `content/skills.json`, shown as tags), `links.live` / `links.code` (buttons), `image` (path from the site root, e.g. `assets/portfolio.png`), and `startdate` / `enddate` (write `"2026-05"` to show "May 2026", or any text like `"present"`). Leave any field blank and it is simply hidden; a project with no title shows as "Project 1", "Project 2", …
+**Projects**: edit `content/projects.json`. Each entry becomes a card on the projects page and a subtab under Projects in the sidebar, in the same order. Fields: `id` (short key; a project with an id gets its own page at `projects/<id>/`, and the list shows a short card that links to it), `category`, `title`, `shortsummary` (one line under the title), `longsummary` (a paragraph), `details` (bullet points), `skills` (ids from `content/skills.json`, shown as tags), `links.live` / `links.code` (buttons), `image` (path from the site root, e.g. `assets/portfolio.png`), and `startdate` / `enddate` (write `"2026-05"` to show "May 2026", or any text like `"present"`). Leave any field blank and it is simply hidden; a project with no title shows as "Project 1", "Project 2", …
+
+To give a project its own page: set its `id` (letters, numbers, `-` or `_`), then copy the `projects/cluster_project/` folder to `projects/<id>/` and in its `index.html` change `data-project="cluster_project"` to the new id, plus the `<title>`, description and the two `cluster_project` URLs at the top. The page content itself comes from `content/projects.json`. Add the new page to `sitemap.xml` too.
 
 **Resume**: the skill list lives in `content/skills.json`: a list of `groups`, each with a `name` and `skills`. Each skill has an `id` (short key), a `name` (what shows), and a `level` from 1 to 5 dots (leave it out for no dots). Everything else is in `resume/index.html`. A job or project lists the skills it used like `data-skills="python,sas"`, using those same `id`s; they drive the highlight-on-click and the little tags.
 
@@ -82,11 +85,10 @@ robots.txt, sitemap.xml, site.webmanifest
 **Homepage (`index.html`)**
 - [x] Email: hero social links and footer
 - [ ] LinkedIn `https://linkedin.com/`: hero social links and footer
-- [ ] About → Background text ("Yap session here.")
 - [ ] Intro sentence under the tagline, if you want something other than "I'm pretty awesome…"
 
 **Projects (`content/projects.json`)**
-- [ ] Fill in each project (all four entries are blank)
+- [ ] Projects 1–4: add start/end dates
 
 **Homepage IDE (`js/home.js`)**
 - [ ] `education.py`: school, degree, graduation year, coursework, GPA
